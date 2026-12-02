@@ -152,6 +152,15 @@ core, GUI, SDK or CLI packages.
 
 The WebUI opens directly on an interactive architecture map. Model nodes are arranged by representative-paper year, with family colors. Select a node for its concepts, components, changes and papers; select an edge for its meaning and evidence. Expand a node to see the surrounding ontology, including concept-to-model links. Drag or use touch gestures to pan and zoom. Comparison and the node list open over the map. There are no course screens, progress tracking, or notes.
 
+Choose a model and open **실행 흐름 탐색** to scrub its observed forward pass.
+The operation list and module filter stay in sync with input and output tensor
+cards. Pick a tensor to follow its producer or consumers, inspect recorded
+shapes and statistics, and see a bounded heatmap when captured. Ontology links
+come from verified module bindings. The same interaction works for all 91
+bundled models in the complete Pages build. The data is from fixed examples,
+not pretrained predictions; this view does not execute model edits or ablations.
+The existing P2I explorer remains available for raw inspection and local editing.
+
 ```sh
 p2i-kg serve                       # local catalog + P2I execution
 p2i-kg viewer ./viewer             # portable read-only export
