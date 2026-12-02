@@ -1,9 +1,15 @@
 import {mindmap,neighborhood,connectionLayout,edgePath,NODE_WIDTH,NODE_HEIGHT} from './layout.js?v=20261103-dependency-flow';
 import {read,hosted} from './catalog-client.js?v=neon-v1';
+import {createTraceWorkspace} from './trace-workspace.js?v=neon-v1';
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let graph,nodes,selected='model:transformer',zoom=1,searchTimer,mode='overview',world={width:1400,height:720},camera={x:0,y:0,width:1400,height:720},pan=null;
 const sessions=new Map();
+const traceWorkspace=createTraceWorkspace($('#trace-panel'),{
+ readSnapshot:id=>read('/api/kg/inspect/'+encodeURIComponent(id)),
+ labels:id=>nodes.get(id)?.label??id,
+ onConcept:id=>select(id),
+});
 const initialModel=new URLSearchParams(location.search).get('model');if(initialModel)selected=initialModel.startsWith('model:')?initialModel:'model:'+initialModel;
 let mapRequest=0;
 const relations={extends:'확장',alternative_to:'대안',documented_in:'대표 문헌',uses:'사용 개념',has_component:'구성 요소',subconcept_of:'상위 개념',trained_with:'학습 목적',applied_to:'적용 과제'};
@@ -85,8 +91,8 @@ function renderDetail(){
  const connections=[...outgoing,...incoming].filter(edge=>['extends','alternative_to'].includes(edge.relation));
  let html=`<span class="detail-type">${esc(node.kind)} / ${esc(node.family??'KNOWLEDGE')}</span><h2>${esc(node.label)}</h2>${node.reference_year?`<div class="detail-year">${node.reference_year}</div>`:''}<p>${esc(node.summary)}</p>`;
  html+=`<div class="detail-graph-actions"><button class="primary" id="expand-connections">연결 펼치기</button>${node.kind==='model'?'<button class="secondary" id="compare-selected">이 모델 비교</button>':''}</div>`;
- if(node.kind==='model'){
-  html+=`<section class="p2i-entry"><span class="eyebrow">MODEL / P2I</span><h3>P2I 구조 탐색</h3><p>${esc(node.runtime_note??'실행 예제의 모듈과 관측 연산을 탐색합니다.')}</p><button class="primary p2i-open" id="open-p2i">P2I로 보기 <span>↗</span></button><button class="secondary" id="inspect-model">모듈 연결 펼치기</button><div id="bindings"></div>`;
+ if(node.kind==='model'&&node.runtime_id){
+  html+=`<section class="p2i-entry"><span class="eyebrow">MODEL / P2I</span><h3>P2I 구조 탐색</h3><p>${esc(node.runtime_note??'실행 예제의 모듈과 관측 연산을 탐색합니다.')}</p><button class="primary trace-entry" id="open-trace">실행 흐름 탐색 <span>→</span></button><button class="secondary p2i-open" id="open-p2i">P2I로 보기 <span>↗</span></button><button class="secondary" id="inspect-model">모듈 연결 펼치기</button><div id="bindings"></div>`;
   if(!hosted)html+=`<div class="runtime-actions"><button class="secondary" id="launch">실행·편집 세션 열기 ↗</button><a class="secondary" href="/api/kg/models/${encodeURIComponent(node.id)}/checkpoint">체크포인트 ↓</a></div><div id="runtime-status" aria-live="polite"></div>`;
   html+='</section>';
  }
@@ -132,6 +138,7 @@ document.addEventListener('click',async event=>{
  const pair=event.target.closest('[data-compare-pair]');if(pair){const [left,right]=pair.dataset.comparePair.split(',');$('#compare-left').value=left;$('#compare-right').value=right;await compare();$('#compare-panel').showModal();return}
  if(event.target.id==='expand-connections'){mode='neighborhood';renderMap();return}
  if(event.target.id==='compare-selected'){$('#compare-left').value=selected;await compare();$('#compare-panel').showModal();return}
+ if(event.target.closest('#open-trace')){await traceWorkspace.open(nodes.get(selected));return}
  if(event.target.closest('#open-p2i')){const node=nodes.get(selected);if(!hosted){await launch();if(!sessions.has(node.id))return;}const url=hosted?new URL('./p2i/?model='+encodeURIComponent(node.runtime_id)+'&v='+(document.documentElement.dataset.build??graph.revision),import.meta.url):new URL(sessions.get(node.id).url);$('#p2i-title').textContent=node.label;$('#p2i-scope').textContent=node.runtime_note??'';$('#p2i-tab').href=url.href;$('#p2i-frame').src=url.href;$('#p2i-panel').showModal();return}
  if(event.target.id==='launch')launch();
  if(event.target.id==='find-models'){
